@@ -1,0 +1,26 @@
+# Every pipeline setting lives here so eval runs are reproducible (spec NFR).
+models:
+  embedding: text-embedding-3-small
+  generator: claude-sonnet-5-5
+  judge: claude-haiku-5-5
+  reranker: cross-encoder/ms-marco-MiniLM-L-6-v2
+
+chunking:
+  strategy: header        # fixed | header | semantic
+  chunk_size: 1000
+  overlap: 150
+
+index:
+  chroma_space: cosine    # Chroma defaults to l2
+  dedup_cosine: 0.95      # skip if similarity > this, i.e. Chroma distance < 0.05
+
+retrieval:
+  dense_k: 10
+  sparse_k: 10
+  rrf_k: 60
+  weights: {dense: 0.7, sparse: 0.3}
+  rerank_candidates: 20
+  rerank_keep: 5
+
+generation:
+  abstain_threshold: 0.5  # placeholder until the Experiment 4 sweep
