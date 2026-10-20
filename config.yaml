@@ -11,8 +11,9 @@ chunking:
   overlap: 150
 
 index:
+  dir: .index           # chroma/ and bm25/ per strategy; gitignored
   chroma_space: cosine    # Chroma defaults to l2
-  dedup_cosine: 0.95      # skip if similarity > this, i.e. Chroma distance < 0.05
+  dedup_cosine: 0.98      # spec says 0.95; bge-small scores neighbouring chunks 0.95+ (see docs/plans/F3-index.md)
 
 retrieval:
   dense_k: 10

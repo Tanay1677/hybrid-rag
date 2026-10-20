@@ -15,6 +15,7 @@ keep_top = ["index", "features", "async", "python-types", "environment-variables
             "fastapi-cli", "alternatives", "benchmarks", "history-design-future"]
 files = [p for d in keep_dirs for p in (docs / d).rglob("*.md")] + [docs / f"{n}.md" for n in keep_top]
 anchor = re.compile(r"\s*\{\s*#[\w-]+\s*\}[ \t]*$", re.M)  # MkDocs heading ids: "## Title { #title }"
+b64 = re.compile(r"[A-Za-z0-9+/=]{200,}")  # inline base64 images in examples; pure noise for retrieval
 inc = re.compile(r"^\{\*\s+(\S+).*?\*\}\s*$", re.M)
 missing = 0
 def inline(m):
@@ -29,5 +30,5 @@ shutil.rmtree(out, ignore_errors=True)
 for f in files:
     dst = out / f.relative_to(docs)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(anchor.sub("", inc.sub(inline, f.read_text())))
+    dst.write_text(b64.sub("<base64 data omitted>", anchor.sub("", inc.sub(inline, f.read_text()))))
 print(len(files), "files,", sum(p.stat().st_size for p in out.rglob("*.md")), "bytes, missing includes:", missing)

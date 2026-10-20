@@ -2,6 +2,6 @@
 __pycache__/
 .pytest_cache/
 .env
-chroma/
+.index/
 data/*
 !data/sample/
