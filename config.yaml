@@ -26,9 +26,9 @@ retrieval:
   rerank_keep: 5
 
 generation:
-  abstain_threshold: 0.5  # placeholder until the Experiment 4 sweep
+  abstain_threshold: 0.5  # Exp 4 (eval/reports/exp4.md): middle of the 0.4-0.55 best plateau
   confidence_weights: {retrieval: 0.4, citation_coverage: 0.4, completeness: 0.2}
-  context_min_score: 0.02 # drop reranked chunks below this; none left = abstain without an LLM call (sweep in F6)
+  context_min_score: 0.02 # drop reranked chunks below this; none left = abstain without an LLM call. Exp 4: 0.05 starts skipping answerable items
   max_tokens: 4000
   cache_dir: .cache/llm   # every LLM response by prompt hash: reruns cost no quota
   suggested_docs: 3

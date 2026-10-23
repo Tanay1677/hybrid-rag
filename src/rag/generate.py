@@ -69,16 +69,17 @@ def judge(items: list[tuple[str, list[int]]], hits: list[Hit], call) -> tuple[di
     return {i: verdicts.get(i, False) for i in range(len(items))}, usage  # missing verdict = unverified
 
 
-def retrieval_confidence(hits: list[Hit], weights: dict) -> float:
+def retrieval_confidence(hits: list[Hit], weights: dict, mode: str = "hybrid") -> float:
     if hits[0].rerank_score is not None:
         return hits[0].rerank_score
-    return hits[0].rrf_score / (sum(weights.values()) / (CONFIG["retrieval"]["rrf_k"] + 1))
+    used = ("dense", "sparse") if mode == "hybrid" else (mode,)  # best possible = rank 1 in every list searched
+    return hits[0].rrf_score / (sum(weights[n] for n in used) / (CONFIG["retrieval"]["rrf_k"] + 1))
 
 
-def _abstain(hits, retrieved, conf, usage, found="", missing=""):  # hits: only the relevant ones, for suggested_docs
+def _abstain(hits, retrieved, conf, usage, found="", missing="", claims=()):  # hits: only the relevant ones
     docs = list(dict.fromkeys(h.metadata["doc_id"] for h in hits))[: G["suggested_docs"]]
     return {"answer": None, "status": "abstained", "citations": [], "confidence": conf,
-            "retrieved": retrieved, "usage": usage,
+            "retrieved": retrieved, "usage": usage, "claims": list(claims),
             "abstention": {"found": found, "missing": missing, "suggested_docs": docs}}
 
 
@@ -86,7 +87,8 @@ def ask(idx: Index, question: str, mode: str = "hybrid", weights: dict | None = 
         verify: bool = True, rerank=cross_encoder, call=llm) -> dict:
     weights = weights or CONFIG["retrieval"]["weights"]
     hits = search(idx, question, mode, weights, rerank, top_k)
-    retrieved = [{"chunk_id": h.chunk_id, "dense_rank": h.dense_rank, "sparse_rank": h.sparse_rank,
+    retrieved = [{"chunk_id": h.chunk_id, "doc_id": h.metadata["doc_id"], "section": h.metadata.get("section_heading", ""),
+                  "dense_rank": h.dense_rank, "sparse_rank": h.sparse_rank,
                   "rrf_score": h.rrf_score, "rerank_score": h.rerank_score} for h in hits]
     if not hits:
         return _abstain(hits, retrieved, None, [], "No relevant passages were retrieved.", question)
@@ -121,12 +123,14 @@ def ask(idx: Index, question: str, mode: str = "hybrid", weights: dict | None = 
         citations.append({"ref": r, "chunk_id": ctx[r - 1].chunk_id, "verified": v})
 
     covered = sum(ok.values())
-    conf = {"retrieval": round(retrieval_confidence(hits, weights), 4),
+    conf = {"retrieval": round(retrieval_confidence(hits, weights, mode), 4),
             "citation_coverage": round(covered / len(cl), 4) if cl else 0.0,
             "completeness": round(min(max(float(out["completeness"]), 0.0), 1.0), 4)}
     conf["composite"] = round(sum(G["confidence_weights"][k] * conf[k] for k in G["confidence_weights"]), 4)
 
+    # Per-claim verdicts (None when verify=False or uncited): F6's judge check and the dashboard read them.
+    claim_list = [{"text": c, "refs": rs, "supported": ok.get(i) if verify else None} for i, (c, rs) in enumerate(cited)]
     if conf["composite"] < G["abstain_threshold"]:
-        return _abstain(ctx, retrieved, conf, usage, out["found"], out["missing"])
+        return _abstain(ctx, retrieved, conf, usage, out["found"], out["missing"], claim_list)
     return {"answer": out["answer"], "status": "answered", "citations": citations, "confidence": conf,
-            "retrieved": retrieved, "usage": usage, "abstention": None}
+            "retrieved": retrieved, "usage": usage, "claims": claim_list, "abstention": None}
