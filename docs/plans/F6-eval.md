@@ -1,6 +1,6 @@
 # F6 plan: Evaluation (FR-15 to FR-17)
 
-Status: built and run 2026-10-22; judge check waiting for your labels · Spec: `docs/spec.md` § Evaluation · Uses: F4 `search`, F5 `ask` / `llm` (free tiers, disk cache)
+Status: built and run 2026-10-22; judge check done 2026-10-24 (20/20 agree) · Spec: `docs/spec.md` § Evaluation · Uses: F4 `search`, F5 `ask` / `llm` (free tiers, disk cache)
 
 ## Goal
 Produce numbers the case study can lead with. That means a 50-question golden set, the spec's metrics, and the four experiments, all on free-tier quota. The headline claim to test is that **hybrid + rerank beats dense-only on recall@5 and faithfulness.**
@@ -104,8 +104,9 @@ Correctness and citations stay **two separate judge calls**, not merged as I sug
 - **Exp 3 (weights):** with rerank, all weights give identical results (rerank reorders the same ~20 candidates). Without rerank, 0.5/0.5 hurts ambiguous recall (0.31 vs 0.56). 0.7/0.3 stays.
 - **Exp 4:** `abstain_threshold` 0.4–0.55 tie (balanced accuracy 0.975), so 0.5 stays. Below 0.35, no-answer items start getting answered.
 - **Quota:** the whole of Exp 1 used about 93K Gemini and 46K Groq tokens (uncached), well within one day's free tier. Exp 2–4 used none.
+- **Judge check (2026-10-24):** your blind labels agree with the production judge on **20/20 pairs (100%)**, 6 of them swapped negatives. That's a small sample: it shows the judge rejects passages about the wrong topic, not that it catches subtle partial support.
 - **Misses worth a look (not tuned, to avoid fitting the test set):** L02 `openapi_extra` (missed in every mode), M01 (both gold sections missed), and false abstentions on L16 and A03.
 
 ## Waiting on you
-1. **Review `eval/golden.jsonl`.** I wrote it, and I also built the system it tests. Fix any question or reference that's wrong or too easy.
-2. **Label `eval/judge_check.jsonl`.** Set `"human"` to `true` or `false` for each of the 20 pairs: does the passage fully support the claim? Don't peek at `eval/judge_check_llm.json`. Then run `uv run python -m rag.evaluate judge-check` to get the agreement rate.
+1. ~~**Review `eval/golden.jsonl`.**~~ Skipped by choice (2026-10-24). The golden set is **not human-reviewed**, so state that next to the numbers in the README. Mechanical check done: grep confirms none of the 10 no-answer topics is covered in the docs (Redis appears 3× but never for response caching). I wrote it, and I also built the system it tests. Fix any question or reference that's wrong or too easy.
+2. ~~**Label `eval/judge_check.jsonl`.**~~ Done: 20/20 agree. Set `"human"` to `true` or `false` for each of the 20 pairs: does the passage fully support the claim? Don't peek at `eval/judge_check_llm.json`. Then run `uv run python -m rag.evaluate judge-check` to get the agreement rate.

@@ -239,12 +239,14 @@ def judge_check(_items):
         print(f"wrote {len(picked)} pairs to {labels}: set each \"human\" to true/false, then run judge-check again")
         return
     rows = [json.loads(line) for line in labels.read_text().splitlines() if line.strip()]
-    if any(r["human"] is None for r in rows):
-        raise SystemExit(f"{sum(r['human'] is None for r in rows)} pairs still unlabelled in {labels}")
+    bad = [r["n"] for r in rows if not isinstance(r["human"], bool)]  # hand-edited: "True" or null would silently count as disagree
+    if bad:
+        raise SystemExit(f"pairs {bad} in {labels} need \"human\": true or false (JSON booleans, no quotes)")
     llm_v = {int(k): v for k, v in json.loads(hidden.read_text()).items()}
     agree = sum(r["human"] == llm_v[r["n"]] for r in rows)
+    off = [f"#{r['n']} (human {r['human']}, judge {llm_v[r['n']]})" for r in rows if r["human"] != llm_v[r["n"]]]
     md = f"# Judge check\n\nHuman vs LLM judge on {len(rows)} claim-citation pairs: **{agree}/{len(rows)} agree " \
-         f"({agree / len(rows):.0%})**.\n"
+         f"({agree / len(rows):.0%})**.\n\nDisagreements: {', '.join(off) or 'none'}\n"
     (EVAL / "reports" / "judge-check.md").write_text(md)
     print(md)
 
