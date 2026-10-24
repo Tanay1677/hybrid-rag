@@ -13,7 +13,9 @@ G = CONFIG["generation"]
 
 @functools.cache
 def _client(base_url: str, key_env: str):
-    from openai import OpenAI
+    from openai import OpenAI, OpenAIError
+    if not os.environ.get(key_env):
+        raise OpenAIError(f"{key_env} is not set (see .env.example)")  # the API maps OpenAIError to 503
     # The SDK retries 429s honouring retry-after. shortcut: no client-side pacing; add it if F6 runs keep hitting TPM limits.
     return OpenAI(base_url=base_url, api_key=os.environ[key_env], max_retries=5)
 

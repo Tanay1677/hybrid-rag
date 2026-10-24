@@ -55,10 +55,20 @@ class Index:
             f"chunks_{strategy}", configuration={"hnsw": {"space": CONFIG["index"]["chroma_space"]}})
         self.bm25_dir = root / "bm25" / strategy
         if (self.bm25_dir / "ids.json").exists():
-            self.bm25_ids = json.loads((self.bm25_dir / "ids.json").read_text())
-            self.bm25 = bm25s.BM25.load(str(self.bm25_dir)) if self.bm25_ids else None
+            ids = json.loads((self.bm25_dir / "ids.json").read_text())
+            self.sparse = (bm25s.BM25.load(str(self.bm25_dir)) if ids else None, ids)
         else:
             self._rebuild_bm25()
+
+    # (bm25, ids) live in one tuple so a reader in another thread (the API during an ingest) never pairs new ids
+    # with the old index; read idx.sparse once, not .bm25 then .bm25_ids.
+    @property
+    def bm25(self):
+        return self.sparse[0]
+
+    @property
+    def bm25_ids(self) -> list[str]:
+        return self.sparse[1]
 
     def ids(self) -> set[str]:
         return set(self.col.get(include=[])["ids"])
@@ -116,13 +126,13 @@ class Index:
     def _rebuild_bm25(self):
         # shortcut: full rebuild on every write (bm25s has no incremental update); fine for a few thousand chunks.
         got = self.col.get(include=["documents", "metadatas"])
-        self.bm25_ids = got["ids"]
-        self.bm25 = None
+        bm25 = None
         self.bm25_dir.mkdir(parents=True, exist_ok=True)
-        if self.bm25_ids:
-            self.bm25 = bm25s.BM25()
-            self.bm25.index([tokenize(_bm25_text(m.get("section_heading", ""), d))
-                             for d, m in zip(got["documents"], got["metadatas"])], show_progress=False)
-            self.bm25.save(str(self.bm25_dir))
+        if got["ids"]:
+            bm25 = bm25s.BM25()
+            bm25.index([tokenize(_bm25_text(m.get("section_heading", ""), d))
+                        for d, m in zip(got["documents"], got["metadatas"])], show_progress=False)
+            bm25.save(str(self.bm25_dir))
+        self.sparse = (bm25, got["ids"])
         (self.bm25_dir / "ids.json").write_text(json.dumps(self.bm25_ids))
         self.check_sync()

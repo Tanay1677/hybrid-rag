@@ -30,11 +30,12 @@ def dense(idx: Index, q: str, k: int) -> list[str]:
 
 def sparse(idx: Index, q: str, k: int) -> list[str]:
     toks = tokenize(q)
-    if idx.bm25 is None or not toks:
+    bm25, ids = idx.sparse  # one read: an ingest may swap in a new index meanwhile
+    if bm25 is None or not toks:
         return []
-    docs, scores = idx.bm25.retrieve([toks], k=min(k, len(idx.bm25_ids)), show_progress=False)
+    docs, scores = bm25.retrieve([toks], k=min(k, len(ids)), show_progress=False)
     # bm25s returns k results even when no query term matched.
-    return [idx.bm25_ids[d] for d, s in zip(docs[0], scores[0]) if s > 0]
+    return [ids[d] for d, s in zip(docs[0], scores[0]) if s > 0]
 
 
 def rrf(lists: dict[str, list[str]], weights: dict[str, float], k: int = 60) -> list[tuple[str, float]]:
