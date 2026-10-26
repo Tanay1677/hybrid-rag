@@ -49,6 +49,7 @@ def test_ask_returns_spec_fields(client):
     assert r.status_code == 200 and body["status"] == "answered"
     assert {"answer", "status", "citations", "confidence", "retrieved", "abstention"} <= body.keys()
     assert body["citations"][0] == {"ref": 1, "chunk_id": body["retrieved"][0]["chunk_id"], "verified": True}
+    assert "CORSMiddleware" in body["retrieved"][0]["text"]
 
 
 def test_ask_verify_false_skips_judge_and_validates(client):

@@ -88,6 +88,7 @@ class Retrieved(BaseModel):
     sparse_rank: int | None
     rrf_score: float
     rerank_score: float | None
+    text: str  # so the dashboard's citations can expand to the passage
 
 
 class Abstention(BaseModel):
@@ -134,10 +135,14 @@ class IngestResponse(BaseModel):
 def ask(req: AskRequest):  # plain def: ask blocks on torch and HTTP, so FastAPI runs it in its threadpool
     s = app.state
     try:
-        return answer(s.idx, req.question, req.mode, req.weights.model_dump() if req.weights else None, req.top_k,
-                      req.verify, s.rerank if req.rerank else None, s.call)
+        out = answer(s.idx, req.question, req.mode, req.weights.model_dump() if req.weights else None, req.top_k,
+                     req.verify, s.rerank if req.rerank else None, s.call)
     except openai.OpenAIError as e:  # key not set, or the free tier still failing after the SDK's retries
         raise HTTPException(503, f"LLM provider error: {e}")
+    got = s.idx.col.get(ids=[r["chunk_id"] for r in out["retrieved"]], include=["documents"])
+    text = dict(zip(got["ids"], got["documents"]))  # Chroma doesn't keep request order
+    out["retrieved"] = [{**r, "text": text[r["chunk_id"]]} for r in out["retrieved"]]
+    return out
 
 
 def _counts(idx: Index, doc_ids=None) -> list[Document]:
