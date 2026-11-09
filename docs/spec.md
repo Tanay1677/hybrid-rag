@@ -2,6 +2,8 @@
 
 Oct 20, 2026 · Tanay
 
+> **Status note:** this is the original proposal. The README lists where the build differs, including the models and embeddings, under "Differences from the original spec".
+
 ## Overview
 
 A RAG service that answers questions over an internal documentation corpus using hybrid retrieval (dense vectors + BM25), cross-encoder reranking, and LLM-verified inline citations, built in 14 days. Scope follows Project 6 of the *15 AI Engineering Projects* guide.
