@@ -75,3 +75,61 @@ def test_reload_from_disk(tmp_path):
 def test_rejects_wrong_strategy(idx):
     with pytest.raises(ValueError):
         idx.add(chunk([Section("a.md", "", None, "x")], "fixed"))
+
+
+def test_http_client_selected_by_environment(tmp_path, monkeypatch):
+    import rag.index as module
+    local = module.chromadb.PersistentClient(path=str(tmp_path / 'server'))
+    calls = []
+    def remote(**kwargs):
+        calls.append(kwargs)
+        return local
+    monkeypatch.setenv('CHROMA_HOST', 'chroma')
+    monkeypatch.setenv('CHROMA_PORT', '8123')
+    monkeypatch.setattr(module.chromadb, 'HttpClient', remote)
+    idx = Index('header', tmp_path / 'client', embed=fake_embed)
+    idx.check_sync()
+    assert calls == [{'host': 'chroma', 'port': 8123}]
+
+
+def test_seed_existing_index_exits_successfully(monkeypatch, tmp_path):
+    import runpy
+    import sys
+    import rag.index as module
+    idx = Index('header', tmp_path, embed=fake_embed)
+    idx.add(chunks('already.md', 'Existing indexed text'))
+    monkeypatch.delenv('CHROMA_HOST', raising=False)
+    monkeypatch.setattr(module, 'Index', lambda _: idx)
+    monkeypatch.setattr(sys, 'argv', ['scripts/seed.py', 'header'])
+    with pytest.raises(SystemExit) as result:
+        runpy.run_path('scripts/seed.py', run_name='__main__')
+    assert result.value.code == 0
+
+
+def test_seed_waits_for_remote_heartbeat(monkeypatch, tmp_path):
+    import contextlib
+    import runpy
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+    import rag.index as module
+    idx = Index('header', tmp_path, embed=fake_embed)
+    idx.add(chunks('already.md', 'Existing indexed text'))
+    attempts, waits = [], []
+    def heartbeat(url, timeout):
+        attempts.append(url)
+        if len(attempts) < 3:
+            raise urllib.error.URLError('starting')
+        return contextlib.nullcontext()
+    monkeypatch.setenv('CHROMA_HOST', 'chroma')
+    monkeypatch.setenv('CHROMA_PORT', '8123')
+    monkeypatch.setattr(urllib.request, 'urlopen', heartbeat)
+    monkeypatch.setattr(time, 'sleep', waits.append)
+    monkeypatch.setattr(module, 'Index', lambda _: idx)
+    monkeypatch.setattr(sys, 'argv', ['scripts/seed.py', 'header'])
+    with pytest.raises(SystemExit) as result:
+        runpy.run_path('scripts/seed.py', run_name='__main__')
+    assert result.value.code == 0
+    assert attempts == ['http://chroma:8123/api/v2/heartbeat'] * 3
+    assert waits == [1, 1]

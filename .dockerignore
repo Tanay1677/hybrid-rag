@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!config.yaml
+!src/
+!src/**
+!dashboard/
+!dashboard/**
+!scripts/
+!scripts/seed.py
+!data/
+!data/sample/
+!data/sample/**
+**/__pycache__

@@ -2,6 +2,7 @@
 import functools
 import json
 import logging
+import os
 import re
 from dataclasses import asdict
 from pathlib import Path
@@ -49,8 +50,9 @@ class Index:
     def __init__(self, strategy: str, root: Path = ROOT / CONFIG["index"]["dir"], embed=embed):
         self.strategy, self.embed = strategy, embed
         self.dedup = CONFIG["index"]["dedup_cosine"]
-        # shortcut: local PersistentClient; F9 switches to HttpClient for the compose stack.
-        client = chromadb.PersistentClient(path=str(root / "chroma"))
+        host = os.environ.get("CHROMA_HOST")
+        client = (chromadb.HttpClient(host=host, port=int(os.environ.get("CHROMA_PORT", "8000")))
+                  if host else chromadb.PersistentClient(path=str(root / "chroma")))
         self.col = client.get_or_create_collection(
             f"chunks_{strategy}", configuration={"hnsw": {"space": CONFIG["index"]["chroma_space"]}})
         self.bm25_dir = root / "bm25" / strategy

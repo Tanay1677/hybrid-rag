@@ -16,6 +16,7 @@ dependencies = [
     "pyyaml>=6.0.3",
     "sentence-transformers>=6.1.0",
     "streamlit>=1.66.0",
+    "torch>=2.14.1",
     "uvicorn>=0.54.0",
 ]
 
@@ -28,3 +29,11 @@ dev = [
     "httpx>=0.28.1",
     "pytest>=9.1.1",
 ]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

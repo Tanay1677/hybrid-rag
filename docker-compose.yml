@@ -1,0 +1,67 @@
+services:
+  chroma:
+    image: chromadb/chroma:1.5.9
+    volumes:
+      - chroma:/data
+
+  seed:
+    image: hybrid-rag:local
+    build: .
+    command: ["python", "scripts/seed.py"]
+    environment:
+      CHROMA_HOST: chroma
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    volumes:
+      - index:/app/.index
+      - raw:/app/data/raw
+      - processed:/app/data/processed
+    depends_on:
+      chroma:
+        condition: service_started
+
+  api:
+    image: hybrid-rag:local
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CHROMA_HOST: chroma
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    volumes:
+      - index:/app/.index
+      - raw:/app/data/raw
+      - processed:/app/data/processed
+      - cache:/app/.cache
+    ports:
+      - "127.0.0.1:${RAG_API_PORT:-8000}:8000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/documents', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      start_period: 60s
+      retries: 12
+
+  dashboard:
+    image: hybrid-rag:local
+    build: .
+    command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.headless=true"]
+    environment:
+      RAG_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${RAG_DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  chroma:
+  index:
+  raw:
+  processed:
+  cache:
