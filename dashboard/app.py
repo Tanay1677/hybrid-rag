@@ -55,8 +55,9 @@ def show(name: str, status: int, res: dict, secs: float):
         for col, (k, label) in zip(st.columns(4), TILES.items()):
             col.metric(label, f"{res['confidence'][k]:.2f}",
                        help="Abstains below abstain_threshold in config.yaml" if k == "composite" else None)
-    st.dataframe([{"rank": i, "doc": r["doc_id"], "section": r["section"], "dense": r["dense_rank"],
-                   "sparse": r["sparse_rank"], "rerank": r["rerank_score"]} for i, r in enumerate(res["retrieved"], 1)],
+    # Ranks first: long doc paths would otherwise push them out of view in a half-width column.
+    st.dataframe([{"rank": i, "dense": r["dense_rank"], "sparse": r["sparse_rank"], "rerank": r["rerank_score"],
+                   "doc": r["doc_id"], "section": r["section"]} for i, r in enumerate(res["retrieved"], 1)],
                  hide_index=True)
 
 

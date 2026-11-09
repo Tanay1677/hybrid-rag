@@ -68,3 +68,8 @@ def test_ask_provider_error_is_503(client):
     api.app.state.call = down
     r = client.post("/v1/ask", json={"question": "cors?"})
     assert r.status_code == 503 and "GEMINI_API_KEY" in r.json()["detail"]
+
+
+def test_docs_page_gets_a_file_picker_for_ingest():
+    schema = api.app.openapi()["paths"]["/v1/ingest"]["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]
+    assert schema["properties"]["files"]["items"]["format"] == "binary"

@@ -156,7 +156,12 @@ def documents():
     return Documents(strategy=app.state.idx.strategy, documents=_counts(app.state.idx))
 
 
-@app.post("/v1/ingest", response_model=IngestResponse)
+# Swagger only draws a file picker for format: binary, which FastAPI's OpenAPI 3.1 output no longer sets.
+_FILES = {"properties": {"files": {"type": "array", "items": {"type": "string", "format": "binary"}}}}
+
+
+@app.post("/v1/ingest", response_model=IngestResponse,
+          openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": _FILES}}}})
 def ingest(files: list[UploadFile]):
     for f in files:  # cheap checks on every file before any write
         if Path(f.filename or "").suffix.lower() not in EXTS:
